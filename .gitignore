@@ -1,0 +1,9 @@
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Herramientas locales (no publicar)
+automatizador/
+Pauly Editor/
+index.html.bak_*
