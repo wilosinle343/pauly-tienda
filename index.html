@@ -709,6 +709,7 @@ section[id], footer[id] { scroll-margin-top: 130px; }
 }
 .product-unit { font-size: 10.5px; color: var(--muted); }
 .product-min { margin-top: 4px; font-size: 11px; color: var(--muted); }
+.product-specs { margin-top: 6px; font-size: 12px; color: var(--text); line-height: 1.4; }
 .product-btn {
   display: inline-flex;
   align-items: center;
@@ -2033,6 +2034,7 @@ window.FARO_CONFIG = {
        }
        if (!Array.isArray(p.images)) p.images = [];
        if (p.images.length > 3) p.images = p.images.slice(0, 3);
+       if (p.specs == null) p.specs = '';
      });
    })(cfg);
 
@@ -2281,7 +2283,7 @@ window.FARO_CONFIG = {
             return '' +
               '<article class="cat-card" style="--tint:' + tint + '">' +
                 '<div class="cat-top">' +
-                  '<span class="cat-icon" data-edit="categories.' + i + '.icon">' + esc(c.icon) + '</span>' +
+                  (function(){ var ic = String(c.icon||'').trim(); if (/^(https?:\/\/|data:image\/)/i.test(ic)) return '<span class="cat-icon"><img src="' + esc(ic) + '" alt="" style="width:100%;height:100%;object-fit:contain;" onerror="this.remove()"></span>'; return '<span class="cat-icon" data-edit="categories.' + i + '.icon">' + esc(ic) + '</span>'; })() +
                   '<h2 class="cat-name" data-edit="categories.' + i + '.name">' + esc(c.name) + '</h2>' +
                 '</div>' +
                 '<ul class="cat-subs">' +
@@ -2339,6 +2341,7 @@ window.FARO_CONFIG = {
             (p.oldPrice ? '<span class="product-old" data-edit="products.' + i + '.oldPrice">' + esc(p.oldPrice) + '</span>' : '') +
             (p.unit ? '<span class="product-unit" data-edit="products.' + i + '.unit">' + esc(p.unit) + '</span>' : '') +
           '</div>' +
+           (p.specs ? '<div class="product-specs" data-edit="products.' + i + '.specs">' + esc(p.specs).replace(/\n/g, '<br>') + '</div>' : '') +
           (p.min ? '<div class="product-min" data-edit="products.' + i + '.min">' + esc(p.min) + '</div>' : '') +
           '<a class="product-btn" href="' + esc(link) + '" target="_blank" rel="noopener">' +
             ICONS.wa + '<span data-edit="texts.productCta">' + esc(cfg.texts.productCta) + '</span>' +
@@ -2687,8 +2690,12 @@ window.FARO_CONFIG = {
         return '<div class="row-card">' +
           '<div class="row-head"><span class="row-num">' + (i + 1) + '</span><span class="row-title">' + esc(c.icon) + ' ' + esc(c.name) + '</span></div>' +
           '<div class="f3">' +
-            fText('Icono', 'categories.' + i + '.icon', c.icon) +
+            fText('Icono (emoji o URL)', 'categories.' + i + '.icon', c.icon) +
             fText('Nombre', 'categories.' + i + '.name', c.name) +
+          '</div>' +
+          '<div class="f2" style="margin-top:6px;">' +
+            '<label class="file-btn">Subir icono<input type="file" accept="image/*" data-upload="category-icon" data-index="' + i + '"></label>' +
+            (String(c.icon||'').match(/^https?:\/\//) ? '<button class="file-btn" type="button" data-cmd="clear-category-icon" data-index="' + i + '">Quitar icono</button>' : '<span></span>') +
           '</div>' +
           '<div class="fgroup"><label>Subcategorías (separadas por coma)</label><textarea data-commas="categories.' + i + '.subs" rows="2">' + esc((c.subs || []).join(', ')) + '</textarea></div>' +
           rowActions('categories', i, cfg.categories.length) +
@@ -2733,6 +2740,7 @@ window.FARO_CONFIG = {
             '</div>';
           }).join('') +
         '</div>' +
+        fArea('Especificaciones', 'products.' + i + '.specs', p.specs || '', 3) +
         fText('Enlace propio (vacio = WhatsApp)', 'products.' + i + '.link', p.link) +
         rowActions('products', i, cfg.products.length) +
       '</div>' +
@@ -2820,6 +2828,7 @@ window.FARO_CONFIG = {
         badge: '',
         emoji: '📦',
         images: [],
+        specs: '',
         link: ''
       };
     }
@@ -2922,6 +2931,8 @@ window.FARO_CONFIG = {
           cfg.products[index].images = cfg.products[index].images || [];
           while (cfg.products[index].images.length <= slot) cfg.products[index].images.push('');
           cfg.products[index].images[slot] = dataUrl;
+        } else if (kind === 'category-icon' && cfg.categories[index]) {
+          cfg.categories[index].icon = dataUrl;
         }
         saveNow();
         renderPage();
@@ -3313,7 +3324,15 @@ window.FARO_CONFIG = {
       saveNow();
       renderPage();
       renderPanel(true);
-    } else if (action === 'clear-product-image') {
+    } else if (action === 'clear-category-icon') {
+       var ci = parseInt(cmd.dataset.index, 10);
+       if (cfg.categories[ci]) cfg.categories[ci].icon = '';
+       saveNow();
+       renderPage();
+       renderPanel(true);
+       toast('Icono eliminado');
+       return;
+     } else if (action === 'clear-product-image') {
       var idx = parseInt(cmd.dataset.index, 10);
       if (cfg.products[idx] && Array.isArray(cfg.products[idx].images)) {
         var sl = cmd.dataset.slot != null ? parseInt(cmd.dataset.slot, 10) : 0;
@@ -3454,6 +3473,7 @@ window.FARO_CONFIG = {
         badge: '',
         emoji: '',
         images: [url],
+        specs: '',
         link: ''
       });
       added++;
