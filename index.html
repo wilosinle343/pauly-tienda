@@ -110,7 +110,7 @@ section[id], footer[id] { scroll-margin-top: 130px; }
   display: flex;
   align-items: center;
   gap: 26px;
-  padding: 16px 0;
+  padding: 28px 0;
 }
 .brand {
   display: inline-flex;
@@ -122,7 +122,7 @@ section[id], footer[id] { scroll-margin-top: 130px; }
 .brand-mark {
   width: 120px;
   height: 120px;
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--primary);
   border: 2px solid var(--accent);
   display: grid;
@@ -631,6 +631,8 @@ section[id], footer[id] { scroll-margin-top: 130px; }
   overflow: hidden;
 }
 .product-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.product-media .prod-thumbs { position: absolute; bottom: 6px; left: 6px; right: 6px; display: flex; gap: 4px; z-index: 2; }
+.product-media .prod-thumbs img { position: static; width: 36px; height: 36px; border-radius: 4px; border: 2px solid #fff; object-fit: cover; cursor: zoom-in; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
 .product-media.tone-2 { background: linear-gradient(135deg, #fdf5e7, #f6e5c4); }
 .product-media.tone-3 { background: linear-gradient(135deg, #eef4fb, #dbe6f3); }
 .product-media.tone-4 { background: linear-gradient(135deg, #f4eefb, #e5d8f2); }
@@ -1379,10 +1381,10 @@ body.panel-open { overflow: hidden; }
 }
 
 @media (max-width: 560px) {
-  .brand-name { font-size: 18px; }
-  .brand-mark { width: 42px; height: 42px; border-radius: 12px; }
-  .brand-mark svg { width: 30px; height: 30px; }
-  .brand-kicker { font-size: 8.5px; }
+  .brand-name { font-size: 48px; }
+  .brand-mark { width: 112px; height: 112px; border-radius: 0; }
+  .brand-mark svg { width: 80px; height: 80px; }
+  .brand-kicker { font-size: 20px; }
   .btn-accent.header-cta span { display: none; }
   .btn-accent.header-cta { padding: 11px 13px; }
   .search-btn span { display: none; }
@@ -2023,6 +2025,17 @@ window.FARO_CONFIG = {
   } catch (err) {
     cfg = clone(DEFAULTS);
   }
+   (function migrarImagenes(c) {
+     (c.products || []).forEach(function (p) {
+       if (p.image && !Array.isArray(p.images)) {
+         p.images = [p.image];
+         delete p.image;
+       }
+       if (!Array.isArray(p.images)) p.images = [];
+       if (p.images.length > 3) p.images = p.images.slice(0, 3);
+     });
+   })(cfg);
+
   // ?limpiar=1 borra lo viejo guardado en GitHub
   try { if (new URLSearchParams(window.location.search).has('limpiar')) { localStorage.removeItem(LS_KEY); } } catch(e){}
 
@@ -2299,15 +2312,24 @@ window.FARO_CONFIG = {
   }
 
   function renderProductCard(p, i) {
-    var img = safeImg(p.image);
+    var imgs = (Array.isArray(p.images) && p.images.length) ? p.images : (p.image ? [p.image] : []);
+    var mainImg = imgs.length ? safeImg(imgs[0]) : '';
     var link = p.link ? safeUrl(p.link, waHref(p.name)) : waHref(p.name);
     var badge = String(p.badge || '').trim();
+    var thumbs = '';
+    if (imgs.length > 1) {
+      thumbs = '<div class="prod-thumbs">' + imgs.slice(1).map(function (u) {
+        var su = safeImg(u);
+        return su ? '<img src="' + esc(su) + '" alt="" loading="lazy" style="cursor:zoom-in" onclick="openZoom(this)">' : '';
+      }).join('') + '</div>';
+    }
     return '' +
       '<article class="product-card">' +
         '<div class="product-media tone-' + ((i % 6) + 1) + '">' +
           (badge ? '<span class="badge ' + badgeClass(badge) + '">' + esc(badge) + '</span>' : '') +
-          '<span class="product-emoji" data-edit="products.' + i + '.emoji">' + esc(p.emoji || '📦') + '</span>' +
-          (img ? '<img src="' + esc(img) + '" alt="' + esc(p.name) + '" loading="eager" onerror="this.remove()">' : '') +
+          '<span class="product-emoji" data-edit="products.' + i + '.emoji">' + esc(p.emoji || '') + '</span>' +
+          (mainImg ? '<img src="' + esc(mainImg) + '" alt="' + esc(p.name) + '" loading="lazy" onerror="this.remove()" style="cursor:zoom-in" onclick="openZoom(this)">' : '') +
+          thumbs +
         '</div>' +
         '<div class="product-body">' +
           '<div class="product-cat" data-edit="products.' + i + '.category">' + esc(p.category) + '</div>' +
@@ -2482,7 +2504,8 @@ window.FARO_CONFIG = {
       '</div>';
   }
   function productThumb(p) {
-    var img = safeImg(p.image);
+    var imgs = (Array.isArray(p.images) && p.images.length) ? p.images : (p.image ? [p.image] : []);
+    var img = imgs.length ? safeImg(imgs[0]) : '';
     if (img) return '<span class="prod-thumb"><img src="' + esc(img) + '" alt="" onerror="this.remove()"></span>';
     return '<span class="prod-thumb">' + esc(p.emoji || '📦') + '</span>';
   }
@@ -2699,15 +2722,18 @@ window.FARO_CONFIG = {
           fText('Etiqueta (Oferta, Nuevo…)', 'products.' + i + '.badge', p.badge) +
           fText('Emoji', 'products.' + i + '.emoji', p.emoji) +
         '</div>' +
-        '<div class="fgroup"><span class="flabel">Imagen</span>' +
-          '<div class="image-preview">' + (safeImg(p.image) ? '<img src="' + esc(safeImg(p.image)) + '" alt="" onerror="this.remove()">' : '<span>Sin imagen: se usa el emoji</span>') + '</div>' +
-          '<div class="f2">' +
-            '<label class="file-btn">Subir imagen<input type="file" accept="image/*" data-upload="product" data-index="' + i + '"></label>' +
-            (p.image ? '<button class="file-btn" type="button" data-cmd="clear-product-image" data-index="' + i + '">Quitar imagen</button>' : '<span></span>') +
-          '</div>' +
+        '<div class="fgroup"><span class="flabel">Imagenes (hasta 3)</span>' +
+          '<div class="image-preview">' + (safeImg((p.images||[])[0]) ? '<img src="' + esc(safeImg((p.images||[])[0])) + '" alt="" onerror="this.remove()">' : '<span>Sin imagen: se usa el emoji</span>') + '</div>' +
+          [0,1,2].map(function (s) {
+            var val = (p.images && p.images[s]) ? p.images[s] : '';
+            return '<div class="f2" style="margin-top:6px;">' +
+              fText('Imagen ' + (s+1) + ' (URL)', 'products.' + i + '.images.' + s, val) +
+              '<label class="file-btn" style="margin-left:6px;">Subir<input type="file" accept="image/*" data-upload="product" data-index="' + i + '" data-slot="' + s + '"></label>' +
+              (val ? '<button class="file-btn" type="button" data-cmd="clear-product-image" data-index="' + i + '" data-slot="' + s + '">Quitar</button>' : '') +
+            '</div>';
+          }).join('') +
         '</div>' +
-        fText('URL de la imagen', 'products.' + i + '.image', p.image) +
-        fText('Enlace propio (vacío = WhatsApp)', 'products.' + i + '.link', p.link) +
+        fText('Enlace propio (vacio = WhatsApp)', 'products.' + i + '.link', p.link) +
         rowActions('products', i, cfg.products.length) +
       '</div>' +
     '</details>';
@@ -2793,7 +2819,7 @@ window.FARO_CONFIG = {
         min: 'Mínimo 1 unidad',
         badge: '',
         emoji: '📦',
-        image: '',
+        images: [],
         link: ''
       };
     }
@@ -2892,7 +2918,10 @@ window.FARO_CONFIG = {
         if (kind === 'logo') {
           cfg.business.logoImage = dataUrl;
         } else if (kind === 'product' && cfg.products[index]) {
-          cfg.products[index].image = dataUrl;
+          var slot = input.dataset.slot != null ? parseInt(input.dataset.slot, 10) : 0;
+          cfg.products[index].images = cfg.products[index].images || [];
+          while (cfg.products[index].images.length <= slot) cfg.products[index].images.push('');
+          cfg.products[index].images[slot] = dataUrl;
         }
         saveNow();
         renderPage();
@@ -3286,7 +3315,12 @@ window.FARO_CONFIG = {
       renderPanel(true);
     } else if (action === 'clear-product-image') {
       var idx = parseInt(cmd.dataset.index, 10);
-      if (cfg.products[idx]) cfg.products[idx].image = '';
+      if (cfg.products[idx] && Array.isArray(cfg.products[idx].images)) {
+        var sl = cmd.dataset.slot != null ? parseInt(cmd.dataset.slot, 10) : 0;
+        cfg.products[idx].images[sl] = '';
+      } else if (cfg.products[idx]) {
+        cfg.products[idx].image = '';
+      }
       saveNow();
       renderPage();
       renderPanel(true);
@@ -3419,7 +3453,7 @@ window.FARO_CONFIG = {
         min: 'Mínimo 1 unidad',
         badge: '',
         emoji: '',
-        image: url,
+        images: [url],
         link: ''
       });
       added++;
@@ -3471,5 +3505,57 @@ window.FARO_CONFIG = {
     if(e.ctrlKey && e.shiftKey && e.key.toLowerCase()==='a'){ e.preventDefault(); pedirClave(); }
   });
   </script>
-</body>
+
+  <div id="zoomModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:9999;align-items:center;justify-content:center;cursor:zoom-out;" onclick="closeZoom()">
+    <button id="zoomPrev" onclick="event.stopPropagation();zoomNav(-1);" style="display:none;position:absolute;left:20px;top:50%;transform:translateY(-50%);background:rgba(255,255,255,0.15);color:#fff;border:none;border-radius:50%;width:48px;height:48px;font-size:24px;cursor:pointer;z-index:10000;" aria-label="Anterior">&#10094;</button>
+    <img id="zoomImg" src="" alt="" style="max-width:85vw;max-height:85vh;border-radius:8px;box-shadow:0 8px 40px rgba(0,0,0,0.5);">
+    <button id="zoomNext" onclick="event.stopPropagation();zoomNav(1);" style="display:none;position:absolute;right:20px;top:50%;transform:translateY(-50%);background:rgba(255,255,255,0.15);color:#fff;border:none;border-radius:50%;width:48px;height:48px;font-size:24px;cursor:pointer;z-index:10000;" aria-label="Siguiente">&#10095;</button>
+    <div id="zoomCounter" style="position:absolute;bottom:20px;left:50%;transform:translateX(-50%);color:#fff;font-size:14px;background:rgba(0,0,0,0.5);padding:4px 12px;border-radius:999px;"></div>
+  </div>
+  <script>
+  var zoomState = { imgs: [], idx: 0 };
+  function openZoom(el) {
+    var media = el && el.closest ? el.closest('.product-media') : null;
+    var list = [];
+    if (media) {
+      media.querySelectorAll('img').forEach(function (im) { if (im && im.src) list.push(im.src); });
+    }
+    if (!list.length && el && el.src) list = [el.src];
+    if (!list.length) return;
+    var idx = (el && el.src) ? list.indexOf(el.src) : 0;
+    if (idx < 0) idx = 0;
+    zoomState = { imgs: list, idx: idx };
+    showZoom();
+  }
+  function showZoom() {
+    var m = document.getElementById('zoomModal');
+    var i = document.getElementById('zoomImg');
+    if (!m || !i || !zoomState.imgs.length) return;
+    i.src = zoomState.imgs[zoomState.idx];
+    m.style.display = 'flex';
+    updateZoomNav();
+  }
+  function zoomNav(dir) {
+    if (!zoomState.imgs.length) return;
+    zoomState.idx = (zoomState.idx + dir + zoomState.imgs.length) % zoomState.imgs.length;
+    showZoom();
+  }
+  function updateZoomNav() {
+    var prev = document.getElementById('zoomPrev');
+    var next = document.getElementById('zoomNext');
+    var counter = document.getElementById('zoomCounter');
+    var multi = zoomState.imgs.length > 1;
+    if (prev) prev.style.display = multi ? 'flex' : 'none';
+    if (next) next.style.display = multi ? 'flex' : 'none';
+    if (counter) counter.textContent = multi ? (zoomState.idx + 1) + ' / ' + zoomState.imgs.length : '';
+  }
+  function closeZoom() { var m = document.getElementById('zoomModal'); if (m) m.style.display = 'none'; }
+  document.addEventListener('keydown', function (e) {
+    var m = document.getElementById('zoomModal');
+    if (!m || m.style.display === 'none') return;
+    if (e.key === 'Escape') closeZoom();
+    if (e.key === 'ArrowLeft') zoomNav(-1);
+    if (e.key === 'ArrowRight') zoomNav(1);
+  });
+  </script>
 </html>
